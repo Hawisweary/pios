@@ -63,9 +63,14 @@ def main():
         subs = api(f"/courses/{c['id']}/students/submissions?student_ids[]=self"
                    "&include[]=submission_comments&include[]=rubric_assessment&include[]=assignment&per_page=100")
         rows, feedback, got, total = [], [], 0.0, 0.0
-        for s in sorted(subs, key=lambda s: (s.get("assignment") or {}).get("due_at") or "9999"):
+        for s in sorted(subs, key=lambda s: s.get("cached_due_date") or (s.get("assignment") or {}).get("due_at") or "9999"):
             a = s.get("assignment") or {}
-            due = (a.get("due_at") or "—")[:10]
+            # 跳过"无法提交"的占位作业（submission_types=['none'] 且无分，如全校诚信占位）：
+            # 无成绩/无真截止/无反馈，留着只会把 workflow=unsubmitted 误显成"未交"。
+            if (a.get("submission_types") or []) == ["none"] and s.get("score") is None:
+                continue
+            # 用 cached_due_date（学生个人生效截止，含 override），回退到 assignment.due_at。
+            due = (s.get("cached_due_date") or a.get("due_at") or "—")[:10]
             score, pts = s.get("score"), a.get("points_possible")
             if score is not None:
                 flag = " ⚠" if (score == 0 and pts and s.get("workflow_state") == "graded") else ""
