@@ -27,6 +27,15 @@
 
 一次消息含多件事就拆成多条事件。Harry 说"不用确认"时可直接写入。
 
+## Drive 协助同步（collector 方案 3）
+
+ML research 在 Google Drive（Berkeley 账号 `Aurora - Fall 26`），本地无同步盘，Python collector 够不到。
+Harry 说"同步 Drive"时：用 Drive connector 按 parentId 列元数据（**只读元数据，不读文件内容**），
+重写对应项目文件的 `DRIVE:START/END` 块（folder id 写在块里）。和其他 collector 一样**不生成事件**——
+发现疑似未记录的工作，向 Harry 提出、由他确认后再 log。
+- Project A → `vault/projects/ago-aurora-ml-classification.md`
+- Project C → `vault/projects/ago-aurora-calibration.md`
+
 ## 生成 briefing
 
 按 agents/mentor/BRIEFING_PROMPT.md 执行，输出到 briefings/YYYY-MM-DD.md，当天已存在则不覆盖。
