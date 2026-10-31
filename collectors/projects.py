@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PIOS 项目采集器 —— 把 ~/Projects 下的 git 仓库自动同步成 project 实体。
+"""PIOS 项目采集器 —— 把 ~/Projects 下的 git 仓库（及 EXTRA_DIRS 里的外部目录）自动同步成 project 实体。
 
 纪律（见对话中的设计决定）：
 - 只自动采「描述 + 活动信号」，给 Athena 当上下文；
@@ -25,6 +25,13 @@ TOOLING = {"pios", "hub"}   # 自建工具——单独归类，配合"≤15% 花
 # 判定一个文件夹是不是"项目"：是 git 仓库，或含以下任一标志文件/目录
 PROJECT_MARKERS = ("README.md", "package.json", "Justfile", "pyproject.toml",
                    "backend", "apps", "src-tauri", "requirements.txt")
+# ~/Projects 之外的工作目录：实体名 → 路径。实体名与已有节点同名则只刷新其 ACTIVITY 块，不重复建档
+EXTRA_DIRS = {
+    "NBA_Analytics": Path.home() / "Desktop" / "NBA_Analytics",          # 与 GitHub 同步的工作副本
+    "blockchain-dev-decal": Path.home() / "Desktop" / "Blockchain",     # DeCal 作业区（非 git，按文件改动计）
+}
+# 非 git 目录统计文件改动时跳过的构建产物/依赖
+SKIP_DIRS = {".git", "lib", "out", "cache", "node_modules", "target", ".venv", "__pycache__"}
 AUTO_START = "<!-- ACTIVITY:START (自动生成，勿手改此块) -->"
 AUTO_END = "<!-- ACTIVITY:END -->"
 
@@ -56,12 +63,32 @@ def readme_desc(repo):
     return ""
 
 
+def file_activity(root):
+    """非 git 目录的活动信号：近 30 天改过的文件数 + 最近改动日 + 改动集中的子目录。"""
+    cutoff = (datetime.now() - timedelta(days=30)).timestamp()
+    recent, last = Counter(), 0.0
+    for f in root.rglob("*"):
+        rel = f.relative_to(root)
+        if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts) or not f.is_file():
+            continue
+        m = f.stat().st_mtime
+        last = max(last, m)
+        if m >= cutoff:
+            recent[rel.parts[1] if len(rel.parts) > 2 else rel.parts[0]] += 1
+    return sum(recent.values()), last, ", ".join(d for d, _ in recent.most_common(4))
+
+
 def activity_block(repo):
     if not (repo / ".git").exists():
-        return "\n".join([AUTO_START,
-                          "- ⚠ 尚未 `git init`——无活动信号。`git init` 后每日 briefing 会自动开始追踪。",
-                          f"- 同步于 {datetime.now():%Y-%m-%d %H:%M}",
-                          AUTO_END])
+        n, last, top = file_activity(repo)
+        out = [AUTO_START,
+               f"- 非 git 目录 · 近30天改动文件 **{n}** · 最近改动 "
+               f"{datetime.fromtimestamp(last):%Y-%m-%d}" if last else "- 非 git 目录 · 暂无文件"]
+        if top:
+            out.append(f"- 近30天改动集中在：{top}")
+        out.append(f"- 同步于 {datetime.now():%Y-%m-%d %H:%M}")
+        out.append(AUTO_END)
+        return "\n".join(out)
     since = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     total = git(repo, "rev-list", "--count", "HEAD") or "0"
     d30 = git(repo, "rev-list", "--count", f"--since={since}", "HEAD") or "0"
@@ -97,7 +124,7 @@ def upsert(name, repo):
 type: project
 id: project:{name}
 name: {name}
-repo: ~/Projects/{name}
+repo: {str(repo).replace(str(Path.home()), '~')}
 category: {category}
 status: active
 ---
@@ -121,6 +148,11 @@ def main():
     for d in sorted(PROJECTS_DIR.iterdir()):
         if d.is_dir() and not d.name.startswith(".") and is_project(d):
             results.append((d.name, upsert(d.name, d)))
+    for name, d in EXTRA_DIRS.items():
+        if d.is_dir():
+            results.append((name, upsert(name, d)))
+        else:
+            print(f"  ⚠ 找不到 {d}（EXTRA_DIRS.{name}），跳过")
     for name, action in results:
         print(f"  {action:8} project:{name}")
     print(f"同步 {len(results)} 个项目 → vault/projects/")
