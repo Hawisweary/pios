@@ -380,7 +380,8 @@ def cmd_dashboard(args):
     for ts, kind, depth, eids in con.execute(
             "SELECT ts,kind,depth,entity_ids FROM events ORDER BY ts DESC LIMIT 12"):
         d = f"d{depth}" if depth else ""
-        ids = ", ".join(e.split(":", 1)[1] for e in json.loads(eids))[:50]
+        # 实体 id 不一定带前缀（如 transfer-credit），无冒号时原样取用
+        ids = ", ".join(e.split(":", 1)[-1] for e in json.loads(eids))[:50]
         recent += f'<div class=ev><span class=dt>{ts[:10]}</span> <b>{kind}</b> {d} — {ids}</div>'
 
     html = f"""<!doctype html><meta charset=utf-8><title>PIOS Dashboard</title>
