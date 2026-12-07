@@ -36,14 +36,45 @@ def _contrib(kind, depth, ts):
     return w * (0.5 ** (_days_ago(ts) / HALF_LIFE_DAYS))
 
 
+def _links(con):
+    """link 事件（kind=link，本身无深度）：把已有事件追加计入别的概念。
+
+    事件不可改（Article 1），拆分/补挂概念只能追加事实。返回 原事件id -> [追加的概念]。
+    """
+    extra = defaultdict(list)
+    for (payload,) in con.execute("SELECT payload FROM events WHERE kind='link'"):
+        for l in json.loads(payload).get("links", []):
+            extra[l["event"]].extend(l["add"])
+    return extra
+
+
+def _retracted(con):
+    """retract 事件（kind=retract，本身无深度）：撤销已有事件的计分。
+
+    事件不可改（Article 1），记错的证据只能追加一条撤销事实；原事件保留可审计。
+    返回 被撤销的事件id -> 撤销理由。
+    """
+    out = {}
+    for (payload,) in con.execute("SELECT payload FROM events WHERE kind='retract'"):
+        p = json.loads(payload)
+        for eid in p.get("retracts", []):
+            out[eid] = p.get("reason", "")
+    return out
+
+
 def compute(con):
     """Return a list of per-concept dicts, sorted by current strength desc."""
     ev = defaultdict(list)           # concept -> [(ts, kind, depth)]
     dom = defaultdict(Counter)       # concept -> Counter(course)
-    for ts, kind, depth, eids in con.execute(
-            "SELECT ts, kind, depth, entity_ids FROM events WHERE depth IS NOT NULL"):
+    extra = _links(con)
+    retracted = _retracted(con)
+    for eid, ts, kind, depth, eids in con.execute(
+            "SELECT id, ts, kind, depth, entity_ids FROM events WHERE depth IS NOT NULL"):
+        if eid in retracted:
+            continue
         ids = json.loads(eids)
         concepts = [e for e in ids if e.startswith("concept:")]
+        concepts += [c for c in extra.get(eid, []) if c not in concepts]
         courses = [e for e in ids if e.startswith("course:")]
         for c in concepts:
             ev[c].append((ts, kind, depth))
@@ -93,10 +124,16 @@ def why(con, concept_id):
     if not concept_id.startswith("concept:"):
         concept_id = "concept:" + concept_id
     out = []
-    for ts, kind, depth, eids, payload in con.execute(
-            "SELECT ts, kind, depth, entity_ids, payload FROM events ORDER BY ts"):
-        if depth and concept_id in json.loads(eids):
+    extra = _links(con)
+    retracted = _retracted(con)
+    for eid, ts, kind, depth, eids, payload in con.execute(
+            "SELECT id, ts, kind, depth, entity_ids, payload FROM events ORDER BY ts"):
+        if depth and (concept_id in json.loads(eids) or concept_id in extra.get(eid, [])):
             note = json.loads(payload).get("note", "")
+            if eid in retracted:
+                out.append({"ts": ts[:10], "kind": kind, "depth": depth, "contrib": 0.0,
+                            "note": f"[已撤销：{retracted[eid]}] {note}"})
+                continue
             out.append({"ts": ts[:10], "kind": kind, "depth": depth,
                         "contrib": round(_contrib(kind, depth, ts), 3), "note": note})
     return out
