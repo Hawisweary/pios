@@ -100,9 +100,11 @@ never masquerade as ability:
 
 - **Phase 0 (now)** — scaffold + event stream + manual logging + daily briefing.
   Milestone: **the do-then-record habit holds** — ~3 weeks of reactive logging spread across many days & domains.
-- **Phase 1 (semester 1)** — collectors (GitHub / papers / courses) + Skill Engine v1
-  (evidence depth × diversity) + FSRS memory + proposal approval loop + weekly review +
-  monthly spot-checks.
+- **Phase 1 (semester 1)** — collectors (courses / GitHub / local projects / Drive) + Skill Engine v1
+  (evidence depth × diversity, with link / retract events) + proposal approval loop + weekly review +
+  one calibration spot-check. Milestone: low-friction, same-day logging — 3+ days a week for 4 weeks
+  with events recorded the same or next day (measured by `logged_at`). FSRS and a papers collector
+  are deferred until needed.
 - **Phase 2 (semester 2)** — nightly Reflection Pass (reschedule / merge-idea / exploration
   proposals) + Capability aggregation + Twin gap analysis.
 - **Phase 3 (year 2+)** — Time Machine timeline + calibration curve (Brier) +

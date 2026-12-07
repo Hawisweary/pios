@@ -27,6 +27,10 @@
 
 一次消息含多件事就拆成多条事件。Harry 说"不用确认"时可直接写入。
 
+**记录时刻**：`pios log` / `say` 会自动在 payload 里加 `logged_at`。不经 CLI、直接追加 JSONL 时，
+也必须手动写 `payload.logged_at`（当前时刻）。`ts` 是事情发生的时间，`logged_at` 是记下的时间——
+Phase 1 判据①靠二者之差衡量"当天记"（prop-20261207-002）。
+
 ## Drive 协助同步（collector 方案 3）
 
 ML research 在 Google Drive（Berkeley 账号 `Aurora - Fall 26`），本地无同步盘，Python collector 够不到。

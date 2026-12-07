@@ -57,6 +57,9 @@ def insert_event(con, ev):
 
 
 def append_event(ev):
+    # 记录时刻（prop-20261207-002）：ts 是事情发生的时间，logged_at 是记下的时间，
+    # 二者之差区分"当天记"与"事后补录"。只加在新事件上，旧事件不回填（Article 1）。
+    ev.setdefault("payload", {}).setdefault("logged_at", now_iso())
     with event_shard(ev["ts"]).open("a") as f:
         f.write(json.dumps(ev, ensure_ascii=False) + "\n")
     con = connect()
