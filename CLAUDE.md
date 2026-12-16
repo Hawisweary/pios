@@ -33,7 +33,9 @@ Phase 1 判据①靠二者之差衡量"当天记"（prop-20261207-002）。
 
 ## Drive 协助同步（collector 方案 3）
 
-ML research 在 Google Drive（Berkeley 账号 `Aurora - Fall 26`），本地无同步盘，Python collector 够不到。
+Harry 所有跟 Berkeley 有关的资料统一放在 Google Drive 的 **`Berkeley` 总文件夹**（folder id 只记在私有 vault 的 `identity/profile.md`，不写进本公开仓库），下分 CourseWork / Research / Project / Transcript / Club application；ML research（`Aurora - Fall 26`）在 Research 下。本地无同步盘，Python collector 够不到。
+**读取权限（Harry 2026-12-07）：Berkeley 文件夹里的所有文件都可以读。** 例外：课程方提供的材料（课件、阅读、bCourses 资料）仍不读、不上传——这是 ESPM 等课程的明文政策，Harry 的授权覆盖不了课程规则。Transcript、Club application 可读，但只在任务需要时读。
+Project/Sports Analytics 内容残缺，NBA / Mavericks 相关以本地 ~/Desktop/NBA_Analytics 为准，不从这里同步。
 Harry 说"同步 Drive"时：用 Drive connector 按 parentId 列元数据（默认只读元数据；Harry 明确要求时才读内容），
 重写对应项目文件的 `DRIVE:START/END` 块（folder id 写在块里）。和其他 collector 一样**不生成事件**——
 发现疑似未记录的工作，向 Harry 提出、由他确认后再 log。
